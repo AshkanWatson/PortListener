@@ -1,0 +1,35 @@
+[Unit]
+Description=PortListener 2.0 — Network Monitoring and Automatic Recovery
+Documentation=https://github.com/AshkanWatson/PortListener
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=portlistener
+Group=portlistener
+ExecStart=/usr/local/bin/portlistener start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/portlistener/portlistener.env
+
+# Least privilege. NoNewPrivileges is disabled intentionally so non-interactive
+# sudo can execute the narrowly allowlisted recovery commands in sudoers.d.
+NoNewPrivileges=no
+RestrictSUIDSGID=no
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+UMask=0027
+ReadWritePaths=/var/log/portlistener /var/lib/portlistener /run/portlistener
+
+[Install]
+WantedBy=multi-user.target
