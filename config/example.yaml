@@ -1,0 +1,99 @@
+# PortListener 2.0 — Example configuration
+# Copy to /etc/portlistener/config.yaml (mode 0640, owner root:portlistener).
+# Secrets should be supplied via environment variables, never inline in this file.
+
+monitoring:
+  interval: 30          # default seconds between checks
+  timeout: 5            # default connection timeout in seconds
+  failure_threshold: 3  # consecutive failures before UNAVAILABLE / recovery
+  recovery_cooldown: 300
+
+logging:
+  level: INFO           # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  file: /var/log/portlistener/portlistener.log
+  max_bytes: 10485760   # rotate at 10 MiB
+  backup_count: 5
+  console: true
+
+history:
+  enabled: true
+  path: /var/lib/portlistener/history.sqlite3
+  retention_days: 30
+
+notifications:
+  cooldown: 300         # suppress repeated identical alerts per target
+  telegram:
+    enabled: false
+    # Credentials are read from the environment (see /etc/portlistener/portlistener.env):
+    bot_token_env: PORTLISTENER_TELEGRAM_BOT_TOKEN
+    chat_id_env: PORTLISTENER_TELEGRAM_CHAT_ID
+    api_url: https://api.telegram.org
+    timeout: 10
+
+security:
+  # Absolute executable paths permitted for target-level custom recovery commands.
+  allowed_executables:
+    - /usr/bin/systemctl
+  # Optional allowlist of systemd services; empty means any valid service name.
+  allowed_services: []
+  sudo_path: /usr/bin/sudo
+  systemctl_path: /usr/bin/systemctl
+  allow_direct_root: false
+  runtime_dir: /run/portlistener
+
+recovery:
+  enabled: true
+  max_attempts: 3       # recovery attempts per outage window
+  attempts_window: 900
+  cooldown: 300
+  command_timeout: 60
+  reboot:
+    # Last-resort reboot. Disabled by default. Only ever applies to LOCAL targets,
+    # after min_failures consecutive failures AND min_recovery_attempts failed
+    # service-level recoveries, subject to cooldown and max_attempts.
+    enabled: false
+    min_failures: 10
+    min_recovery_attempts: 3
+    cooldown: 3600
+    max_attempts: 1
+    require_service_recovery: true
+    command: ["/usr/bin/systemctl", "reboot"]
+
+targets:
+  - name: VPN Server
+    host: 192.168.1.100
+    port: 443
+    protocol: tcp
+    enabled: true
+    recovery:
+      enabled: true
+      strategy: none
+
+  - name: Website
+    host: example.com
+    port: 443
+    protocol: https
+    path: /health
+    expected_status: [200]
+    # response_contains: "ok"
+    tls_verify: true
+    enabled: true
+    recovery:
+      enabled: true
+      strategy: systemd
+      service: nginx
+
+  # Example: custom allowlisted command (must be listed in security.allowed_executables)
+  # - name: Local API
+  #   host: 127.0.0.1
+  #   port: 8080
+  #   protocol: http
+  #   path: /healthz
+  #   expected_status: [200, 204]
+  #   interval: 15
+  #   timeout: 3
+  #   failure_threshold: 4
+  #   recovery:
+  #     enabled: true
+  #     strategy: command
+  #     command: ["/usr/bin/systemctl", "restart", "my-api.service"]
